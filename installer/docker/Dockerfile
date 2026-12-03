@@ -15,17 +15,17 @@ RUN apk update && \
     apk upgrade && \
     apk add bash && \
     apk add nginx && \
-    apk add php && \
-    apk add php-fpm && \
-    apk add php-opcache && \
-    apk add php-gd && \
-    apk add php-curl && \
-    apk add php-iconv && \
-    apk add php-session && \
-    apk add php-pdo && \
-    apk add php-pdo_sqlite && \
-    apk add php-pdo_odbc && \
-    apk add php-pdo_mysql
+    apk add php84 && \
+    apk add php84-fpm && \
+    apk add php84-opcache && \
+    apk add php84-gd && \
+    apk add php84-curl && \
+    apk add php84-iconv && \
+    apk add php84-session && \
+    apk add php84-pdo && \
+    apk add php84-pdo_sqlite && \
+    apk add php84-pdo_odbc && \
+    apk add php84-pdo_mysql
 
 # This Dockerfile and the companion alpine-configure-nginx.sh assume we're using
 # PHP 8.2.  If that changes, it's time to update.
