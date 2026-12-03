@@ -359,3 +359,10 @@ partitionid_of() {
     NOANNOUNCE=1 curl_getj "action.php?query=poll&values=partitions" \
         | jq ".partitions | map(select(.name | startswith($Q$1$Q)))[0].partitionid"
 }
+
+# Extracts the replay messages from the replay.message action response
+# and asserts it matches the expected list of messages.
+function assert_replay_matches() {
+    REPLAY_MSGS=$(jq -c '.replay // []')
+    jq -e -n --argjson in_msg "$REPLAY_MSGS" --argjson expected "[$1]" '$in_msg == $expected' || test_fails "$REPLAY_MSGS does not match [$1]"
+}
