@@ -107,17 +107,41 @@ var g_replay_options = {
   // Maximum recording length, in ms.  This is the configured replay duration;
   // individual replays may be shorter, based on the heat's results.
   length: <?php echo json_encode(intval(read_raceinfo('max-replay-duration', '6000'))); ?>,
-  // Duration to replay, in ms, from the most recent replay message.
+  // Duration, in ms, carried by the most recent replay message.  This is used
+  // to time the replay triggered by RACE_STARTS.
+  message_length: 0,
+  // Duration to replay, in ms: the message's duration, plus the configured
+  // replay padding when the replay is triggered by a REPLAY message.  This is
+  // how far back in the recording playback starts.
   playback_length: 0
 };
+g_replay_options.message_length = g_replay_options.length;
 g_replay_options.playback_length = g_replay_options.length;
 
-function parse_replay_options(cmdline) {
-  // The duration in the message is the desired playback duration.  Keep the
-  // CircularFrameBuffer's recording length at the configured maximum.
-  g_replay_options.playback_length = parseInt(cmdline.split(" ")[1]);
+// Returns the replay padding in milliseconds, from the setup form.
+function replay_padding_ms() {
+  var padding = $("#replay-padding")[0];
+  return padding ? (padding.valueAsNumber || 0) * 1000 : 0;
+}
+
+// The CircularFrameBuffer must be long enough to hold the configured maximum
+// replay duration plus any padding.  Without the extra padding, a padded replay
+// triggered by a REPLAY message could be clipped at the oldest frame.
+function replay_recording_length() {
+  return g_replay_options.length + replay_padding_ms();
+}
+
+// apply_padding is true for replays triggered by a REPLAY (or TEST) message.
+// A replay triggered by the RACE_STARTS timeout replays exactly the maximum
+// duration from the message, without the padding.
+function parse_replay_options(cmdline, apply_padding) {
+  g_replay_options.message_length = parseInt(cmdline.split(" ")[1]);
+  g_replay_options.playback_length =
+      g_replay_options.message_length +
+      (apply_padding ? replay_padding_ms() : 0);
   if (g_recorder) {
-    g_recorder.set_recording_length(g_replay_options.length);
+    g_recorder.set_recording_length(
+        apply_padding ? replay_recording_length() : g_replay_options.length);
   }
   g_replay_options.count = parseInt(cmdline.split(" ")[2]);
   g_replay_options.rate = parseInt(cmdline.split(" ")[3]);
@@ -133,7 +157,7 @@ function handle_replay_message(cmdline) {
   var root = g_video_name_root;
   if (cmdline.startsWith("HELLO")) {
   } else if (cmdline.startsWith("TEST")) {
-    parse_replay_options(cmdline);
+    parse_replay_options(cmdline, /*apply_padding*/true);
     if (lag > 0) {
         setTimeout(function() { on_replay(root) }, lag);
     } else {
@@ -147,7 +171,7 @@ function handle_replay_message(cmdline) {
   } else if (cmdline.startsWith("REPLAY")) {
     // REPLAY duration showings rate
     // (Must be exactly one space between fields:)
-    parse_replay_options(cmdline);
+    parse_replay_options(cmdline, /*apply_padding*/true);
     if (lag > 0) {
       setTimeout(function() {
         if (!g_preempted) {
@@ -168,14 +192,16 @@ function handle_replay_message(cmdline) {
   } else if (cmdline.startsWith("RACE_STARTS")) {
     // This message signals that the start gate has actually opened (if that can
     // be detected).  The START message identifies what heat is queued next.
-    parse_replay_options(cmdline);
+    // A replay triggered by this timeout uses the message's duration alone; the
+    // replay padding applies only to replays triggered by a REPLAY message.
+    parse_replay_options(cmdline, /*apply_padding*/false);
     g_replay_timeout = setTimeout(
       function() {
         g_preempted = true;
         console.log('Triggering replay from timeout after RACE_STARTS', root);
         on_replay(root);
       },
-      g_replay_options.playback_length + lag);
+      g_replay_options.message_length + lag);
   } else {
     console.log("Unrecognized replay message: " + cmdline);
   }
@@ -188,7 +214,7 @@ $(function() {
 
 function on_stream_ready(stream) {
   $("#waiting-for-remote").addClass('hidden');
-  g_recorder = new CircularFrameBuffer(stream, g_replay_options.length);
+  g_recorder = new CircularFrameBuffer(stream, replay_recording_length());
   g_recorder.start_recording();
   document.getElementById("preview").srcObject = stream;
 }
@@ -467,6 +493,11 @@ $(window).on('resize', function(event) { on_setup(); });
     <input type="number" name="lag" id="lag" min="0" step="0.1" value="0.0" size="8"
            style="font-size: 1em; width: 5em; "/>
     In case there is lag from the camera (e.g. it is remote).
+    </p>
+    <p style="font-size: 1em; margin-left: 10%;">Add to replay duration:
+    <input type="number" name="replay-padding" id="replay-padding" min="0" step="0.1" value="0.0" size="8"
+           style="font-size: 1em; width: 5em; "/>
+    (s) of padding before the heat
     </p>
 
     <input type="button" value="Proceed" onclick="on_proceed();"/>
