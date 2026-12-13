@@ -133,11 +133,11 @@ function drain_queue() {
 }
 
 function send_replay_TEST() {
-  // test <skipback_seconds> <repeat> <rate>
-  $skipback = read_raceinfo('replay-skipback', '4000');
+  // test <duration_ms> <repeat> <rate>
+  $max_replay_duration = read_raceinfo('max-replay-duration', '6000');
   $num_showings = read_raceinfo('replay-num-showings', '2');
   $rate = read_raceinfo('replay-rate', '50');
-  send_replay_message("TEST ".$skipback." ".$num_showings." ".$rate);
+  send_replay_message("TEST ".$max_replay_duration." ".$num_showings." ".$rate);
 }
 
 // "START video_name_root  -- start recording video\r\n"
@@ -152,31 +152,31 @@ function send_replay_START(&$current) {
 // racer's finish.  If any lane did not finish, fall back to the configured
 // replay duration.
 function replay_duration_from_results($results) {
-  $skipback = read_raceinfo('replay-skipback', '4000');
+  $max_replay_duration = read_raceinfo('max-replay-duration', '6000');
   if (!is_array($results) || count($results) == 0) {
-    return $skipback;
+    return $max_replay_duration;
   }
 
   $max_time = 0.0;
   foreach ($results as $result) {
     if (!isset($result['time']) || !is_numeric($result['time'])) {
-      return $skipback;
+      return $max_replay_duration;
     }
     $max_time = max($max_time, floatval($result['time']));
   }
 
-  return $max_time > 0 ? intval(round($max_time * 1000)) : $skipback;
+  return $max_time > 0 ? intval(round($max_time * 1000)) : $max_replay_duration;
 }
 
-// "REPLAY skipback showings rate  -- stop recording if recording; playback\r\n"
+// "REPLAY duration showings rate  -- stop recording if recording; playback\r\n"
 // $results, if provided, are the timer results for the heat just completed.
 function send_replay_REPLAY($results = null) {
-  $skipback = ($results === null)
-      ? read_raceinfo('replay-skipback', '4000')
+  $duration = ($results === null)
+      ? read_raceinfo('max-replay-duration', '6000')
       : replay_duration_from_results($results);
   $num_showings = read_raceinfo('replay-num-showings', '2');
   $rate = read_raceinfo('replay-rate', '50');
-  send_replay_message("REPLAY ".$skipback." ".$num_showings." ".$rate);
+  send_replay_message("REPLAY ".$duration." ".$num_showings." ".$rate);
 }
 
 // "CANCEL  -- cancel recording\r\n"
@@ -184,12 +184,12 @@ function send_replay_CANCEL() {
   send_replay_message("CANCEL");
 }
 
-// RACE_STARTS skipback showings rate -- induce a replay in replay-skipback less epsilon
+// RACE_STARTS duration showings rate -- induce a replay in duration less epsilon
 function send_replay_RACE_STARTS() {
-  $skipback = read_raceinfo('replay-skipback', '4000');
+  $max_replay_duration = read_raceinfo('max-replay-duration', '6000');
   $num_showings = read_raceinfo('replay-num-showings', '2');
   $rate = read_raceinfo('replay-rate', '50');
-  send_replay_message("RACE_STARTS $skipback $num_showings $rate");
+  send_replay_message("RACE_STARTS $max_replay_duration $num_showings $rate");
 }
 
 ?>

@@ -78,7 +78,7 @@ define('PREF_STRING_SETTINGS', array(
   // 'car-photo-dir' => 'car-photo-directory',
   // 'video-dir' => 'video-directory',
   // 'log-dir' => 'logs-directory',
-  'replay-skipback' => 'replay-skipback',
+  'max-replay-duration' => 'max-replay-duration',
   'replay-num-showings' => 'replay-num-showings',
   'replay-rate' => 'replay-rate',
   // 'timer-send-logs' => 'timer-send-logs',

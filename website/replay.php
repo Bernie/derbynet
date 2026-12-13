@@ -106,7 +106,7 @@ var g_replay_options = {
   rate: 50,  // expressed as a percentage
   // Maximum recording length, in ms.  This is the configured replay duration;
   // individual replays may be shorter, based on the heat's results.
-  length: <?php echo json_encode(intval(read_raceinfo('replay-skipback', '4000'))); ?>,
+  length: <?php echo json_encode(intval(read_raceinfo('max-replay-duration', '6000'))); ?>,
   // Duration to replay, in ms, from the most recent replay message.
   playback_length: 0
 };
@@ -145,7 +145,7 @@ function handle_replay_message(cmdline) {
     g_video_name_root = cmdline.substr(6).trim();
     g_preempted = false;
   } else if (cmdline.startsWith("REPLAY")) {
-    // REPLAY skipback showings rate
+    // REPLAY duration showings rate
     // (Must be exactly one space between fields:)
     parse_replay_options(cmdline);
     if (lag > 0) {

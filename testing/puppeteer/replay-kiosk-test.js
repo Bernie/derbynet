@@ -128,7 +128,7 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
       // message asks for a shorter playback.
       assert.equal([max_length], await recording_length_calls(page));
 
-      // Nothing should happen before the timeout (skipback) elapses.
+      // Nothing should happen before the message's duration elapses.
       await sleep(300);
       assert.equal([], await playback_calls(page));
 

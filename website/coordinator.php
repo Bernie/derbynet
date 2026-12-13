@@ -32,9 +32,9 @@ $warn_no_timer = warn_no_timer();
     var g_use_subgroups = <?php echo use_subgroups() ? "true" : "false"; ?>;
 
     $(function() {
-      $("#replay-skipback option[value='<?php
-         echo read_raceinfo('replay-skipback', '3000'); ?>']").attr('selected', 'selected');
-      mobile_select_refresh('#replay-skipback');
+      $("#max-replay-duration option[value='<?php
+         echo read_raceinfo('max-replay-duration', '6000'); ?>']").attr('selected', 'selected');
+      mobile_select_refresh('#max-replay-duration');
       $("#replay-num-showings option[value='<?php
          echo read_raceinfo('replay-num-showings', '2'); ?>']").attr('selected', 'selected');
       mobile_select_refresh('#replay-num-showings');
@@ -212,22 +212,17 @@ input.lane-time::-webkit-outer-spin-button {
 <div id='replay_settings_modal' class="modal_dialog hidden block_buttons">
   <form>
     <input type="hidden" name="action" value="settings.write"/>
-    <label for="replay-skipback">Duration of replay, in seconds:</label>
+    <label for="max-replay-duration">Maximum replay duration, in seconds:</label>
     <!-- Value in milliseconds, must match as a string -->
-    <select id="replay-skipback" name="replay-skipback">
-        <!-- <option value="2000">2.0</option> -->
-        <option value="2500">2.5</option>
-        <option value="3000">3.0</option>
-        <option value="3500">3.5</option>
-        <option value="4000">4.0</option>
-        <option value="4500">4.5</option>
-        <option value="5000">5.0</option>
-        <!-- <option value="5500">5.5</option> -->
-        <option value="6000">6.0</option>
-        <!-- <option value="6500">6.5</option> -->
-        <option value="8000">8.0</option>
-        <option value="10000">10.0</option>
-        <option value="12000">12.0</option>
+    <select id="max-replay-duration" name="max-replay-duration">
+        <option value="6000">6</option>
+        <option value="7000">7</option>
+        <option value="8000">8</option>
+        <option value="9000">9</option>
+        <option value="10000">10</option>
+        <option value="15000">15</option>
+        <option value="20000">20</option>
+        <option value="30000">30</option>
     </select>
 
     <label for="replay-num-showings">Number of times to show replay:</label>
