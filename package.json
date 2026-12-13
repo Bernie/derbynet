@@ -1,0 +1,15 @@
+{
+  "name": "derbynet-testing",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Development and test tooling for DerbyNet",
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "puppeteer": "^26.1.0"
+  },
+  "devDependencies": {
+    "esprima-next": "^6.0.3"
+  }
+}

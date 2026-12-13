@@ -12,6 +12,8 @@ IDEWorkspaceChecks.plist
 
 docs/dist/
 
+node_modules/
+
 replay/build/
 
 testing/*.curl
