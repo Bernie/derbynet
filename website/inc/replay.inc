@@ -147,9 +147,33 @@ function send_replay_START(&$current) {
                       .'_Heat'.sprintf("%02d", @$current['heat']));
 }
 
-// "REPLAY skipback showings rate  -- stop recording if recording; playback\r\n"
-function send_replay_REPLAY() {
+// Returns the duration, in milliseconds, to replay for a heat with the given
+// timer results.  This is the longest lane time, so the replay includes every
+// racer's finish.  If any lane did not finish, fall back to the configured
+// replay duration.
+function replay_duration_from_results($results) {
   $skipback = read_raceinfo('replay-skipback', '4000');
+  if (!is_array($results) || count($results) == 0) {
+    return $skipback;
+  }
+
+  $max_time = 0.0;
+  foreach ($results as $result) {
+    if (!isset($result['time']) || !is_numeric($result['time'])) {
+      return $skipback;
+    }
+    $max_time = max($max_time, floatval($result['time']));
+  }
+
+  return $max_time > 0 ? intval(round($max_time * 1000)) : $skipback;
+}
+
+// "REPLAY skipback showings rate  -- stop recording if recording; playback\r\n"
+// $results, if provided, are the timer results for the heat just completed.
+function send_replay_REPLAY($results = null) {
+  $skipback = ($results === null)
+      ? read_raceinfo('replay-skipback', '4000')
+      : replay_duration_from_results($results);
   $num_showings = read_raceinfo('replay-num-showings', '2');
   $rate = read_raceinfo('replay-rate', '50');
   send_replay_message("REPLAY ".$skipback." ".$num_showings." ".$rate);

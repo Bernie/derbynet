@@ -85,8 +85,8 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
         },
         start_recording: function() {},
         stop_recording: function() {},
-        playback: function(canvas, count, rate) {
-          window.__playback_calls.push({count: count, rate: rate});
+        playback: function(canvas, count, rate, duration) {
+          window.__playback_calls.push({count: count, rate: rate, duration: duration});
         }
       };
     });
@@ -106,6 +106,10 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
     return page.evaluate(() => { return window.__recording_length_calls; });
   }
 
+  async function max_recording_length(page) {
+    return page.evaluate(() => { return g_replay_options.length; });
+  }
+
   async function wait_for_playback(page, count, timeout) {
     await page.waitForFunction((count) => {
       return window.__playback_calls.length >= count;
@@ -117,15 +121,19 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
   {
     const page = await new_replay_page();
     try {
+      const max_length = await max_recording_length(page);
       await emit(page, "RACE_STARTS 1000 3 75");
-      assert.equal([1000], await recording_length_calls(page));
+
+      // The recorder keeps its configured maximum length, even though the
+      // message asks for a shorter playback.
+      assert.equal([max_length], await recording_length_calls(page));
 
       // Nothing should happen before the timeout (skipback) elapses.
       await sleep(300);
       assert.equal([], await playback_calls(page));
 
       await wait_for_playback(page, 1);
-      assert.equal([{count: 3, rate: 75}], await playback_calls(page));
+      assert.equal([{count: 3, rate: 75, duration: 1000}], await playback_calls(page));
     } finally {
       await page.close();
     }
@@ -136,13 +144,14 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
   {
     const page = await new_replay_page();
     try {
-      // A large skipback: if REPLAY waited for it, playback wouldn't happen
-      // within the wait below.
-      await emit(page, "REPLAY 5000 4 80");
-      assert.equal([5000], await recording_length_calls(page));
+      const max_length = await max_recording_length(page);
+      // A short playback duration: REPLAY plays immediately rather than
+      // waiting for the timeout.
+      await emit(page, "REPLAY 500 4 80");
+      assert.equal([max_length], await recording_length_calls(page));
 
       await wait_for_playback(page, 1, 1000);
-      assert.equal([{count: 4, rate: 80}], await playback_calls(page));
+      assert.equal([{count: 4, rate: 80, duration: 500}], await playback_calls(page));
     } finally {
       await page.close();
     }
@@ -153,21 +162,22 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
   {
     const page = await new_replay_page();
     try {
+      const max_length = await max_recording_length(page);
       await emit(page, "RACE_STARTS 1000 2 50");
-      assert.equal([1000], await recording_length_calls(page));
+      assert.equal([max_length], await recording_length_calls(page));
       await sleep(100);
       // The RACE_STARTS timeout hasn't elapsed yet.
       assert.equal([], await playback_calls(page));
 
-      await emit(page, "REPLAY 1000 5 25");
-      assert.equal([1000, 1000], await recording_length_calls(page));
+      await emit(page, "REPLAY 500 5 25");
+      assert.equal([max_length, max_length], await recording_length_calls(page));
 
       await wait_for_playback(page, 1);
 
       // Wait well past the RACE_STARTS timeout.  The pre-empted timeout must
       // not produce a second playback.
       await sleep(1200);
-      assert.equal([{count: 5, rate: 25}], await playback_calls(page));
+      assert.equal([{count: 5, rate: 25, duration: 500}], await playback_calls(page));
     } finally {
       await page.close();
     }
@@ -178,8 +188,9 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
   {
     const page = await new_replay_page();
     try {
+      const max_length = await max_recording_length(page);
       await emit(page, "RACE_STARTS 1000 2 50");
-      assert.equal([1000], await recording_length_calls(page));
+      assert.equal([max_length], await recording_length_calls(page));
       await emit(page, "CANCEL");
 
       // Wait well past the RACE_STARTS timeout; playback must never happen.

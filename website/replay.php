@@ -104,11 +104,18 @@ var g_recorder;
 var g_replay_options = {
   count: 2,
   rate: 50,  // expressed as a percentage
-  length: 4000  // ms
+  // Maximum recording length, in ms.  This is the configured replay duration;
+  // individual replays may be shorter, based on the heat's results.
+  length: <?php echo json_encode(intval(read_raceinfo('replay-skipback', '4000'))); ?>,
+  // Duration to replay, in ms, from the most recent replay message.
+  playback_length: 0
 };
+g_replay_options.playback_length = g_replay_options.length;
 
 function parse_replay_options(cmdline) {
-  g_replay_options.length = parseInt(cmdline.split(" ")[1]);
+  // The duration in the message is the desired playback duration.  Keep the
+  // CircularFrameBuffer's recording length at the configured maximum.
+  g_replay_options.playback_length = parseInt(cmdline.split(" ")[1]);
   if (g_recorder) {
     g_recorder.set_recording_length(g_replay_options.length);
   }
@@ -168,7 +175,7 @@ function handle_replay_message(cmdline) {
         console.log('Triggering replay from timeout after RACE_STARTS', root);
         on_replay(root);
       },
-      g_replay_options.length + lag);
+      g_replay_options.playback_length + lag);
   } else {
     console.log("Unrecognized replay message: " + cmdline);
   }
@@ -336,6 +343,7 @@ function start_playback(root, upload) {
       g_recorder.playback(playback,
                           g_replay_options.count,
                           g_replay_options.rate,
+                          g_replay_options.playback_length,
                           function(pre_canvas) {
                             if (upload && root != "") {
                               vc = new VideoCapture(pre_canvas.captureStream());

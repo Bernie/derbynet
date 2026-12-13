@@ -170,12 +170,13 @@ function CircularFrameBuffer(stream, length_ms) {
   // canvas -- a DOM <canvas> element
   // repeat -- number of times to play back the video
   // playback_rate -- percentage multiplier for playback (50 = half speed slow-motion)
+  // playback_length_ms -- duration of the recording to replay, in ms
   // on_precanvas -- callback invoked (once) on the offscreen <canvas> element that
   //    will be used to render each frame
   // on_playback_finished -- callback invoked when a playback finishes
   //    (may be called repeat times)
   // on_done -- callback to be invoked when playback completes.
-  this.playback = function(canvas, repeat, playback_rate,
+  this.playback = function(canvas, repeat, playback_rate, playback_length_ms,
                            on_precanvas, on_playback_finished, on_done) {
     if (!frames) {
       console.log("No frames for playback! (" + now_msg + ")");
@@ -211,11 +212,12 @@ function CircularFrameBuffer(stream, length_ms) {
     }
 
     // frame_times[last_recorded_frame_index] is the time of the last captured frame
-    // frame_times[last_recorded_frame_index] - length_ms is the time of the
-    // first frame for playback
-    let start_goal = frame_times[last_recorded_frame_index] - Math.round(length_ms);
+    // frame_times[last_recorded_frame_index] - playback_length_ms is the time of
+    // the first frame for playback
+    let start_goal = frame_times[last_recorded_frame_index] - Math.round(playback_length_ms);
     console.log("Playback from " + now_msg + ": repeat=" + repeat +
-                ", playback_rate=" + playback_rate);
+                ", playback_rate=" + playback_rate +
+                ", playback_length_ms=" + playback_length_ms);
     console.log("last_recorded_frame_index = " + last_recorded_frame_index);
     console.log("Last frame time = " + frame_times[last_recorded_frame_index]);
     console.log("Start goal = " + start_goal);
