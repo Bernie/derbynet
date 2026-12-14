@@ -153,13 +153,13 @@ var g_replay_timeout = 0;
 
 function handle_replay_message(cmdline) {
   console.log('* Replay message:', cmdline);
-  var lag = $("#lag")[0].valueAsNumber * 1000;
+  var playback_delay = $("#playback-delay")[0].valueAsNumber * 1000;
   var root = g_video_name_root;
   if (cmdline.startsWith("HELLO")) {
   } else if (cmdline.startsWith("TEST")) {
     parse_replay_options(cmdline, /*apply_padding*/true);
-    if (lag > 0) {
-        setTimeout(function() { on_replay(root) }, lag);
+    if (playback_delay > 0) {
+        setTimeout(function() { on_replay(root) }, playback_delay);
     } else {
         on_replay(root);
     }
@@ -172,14 +172,14 @@ function handle_replay_message(cmdline) {
     // REPLAY duration showings rate
     // (Must be exactly one space between fields:)
     parse_replay_options(cmdline, /*apply_padding*/true);
-    if (lag > 0) {
+    if (playback_delay > 0) {
       setTimeout(function() {
         if (!g_preempted) {
           clearTimeout(g_replay_timeout);
           console.log('Triggering replay from REPLAY message', root);
           on_replay(root);
         }
-      }, lag);
+      }, playback_delay);
     } else {
       if (!g_preempted) {
         clearTimeout(g_replay_timeout);
@@ -201,7 +201,7 @@ function handle_replay_message(cmdline) {
         console.log('Triggering replay from timeout after RACE_STARTS', root);
         on_replay(root);
       },
-      g_replay_options.message_length + lag);
+      g_replay_options.message_length + playback_delay);
   } else {
     console.log("Unrecognized replay message: " + cmdline);
   }
@@ -489,10 +489,10 @@ $(window).on('resize', function(event) { on_setup(); });
            style="font-size: 1em; width: 5em; "/>
     (s) after heat ends
     </p>
-    <p style="font-size: 1em; margin-left: 10%;">Delay recording by:
-    <input type="number" name="lag" id="lag" min="0" step="0.1" value="0.0" size="8"
+    <p style="font-size: 1em; margin-left: 10%;">Additional playback delay by:
+    <input type="number" name="playback-delay" id="playback-delay" min="0" step="0.1" value="0.0" size="8"
            style="font-size: 1em; width: 5em; "/>
-    In case there is lag from the camera (e.g. it is remote).
+    (s) in case there is lag from the camera (e.g. it is remote).
     </p>
     <p style="font-size: 1em; margin-left: 10%;">Add to replay duration:
     <input type="number" name="replay-padding" id="replay-padding" min="0" step="0.1" value="0.0" size="8"

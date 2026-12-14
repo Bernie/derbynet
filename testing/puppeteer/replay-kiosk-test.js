@@ -22,10 +22,6 @@ if (root.substring(root.length - 1) == '/') {
 
 var debugging = false;
 
-function sleep(ms) {
-  return new Promise(resolve => setTimeout(resolve, ms));
-}
-
 puppeteer.launch({devtools: debugging}).then(async browser => {
   // Opens a fresh replay page with polling disabled and a fake recorder.
   async function new_replay_page() {
@@ -73,12 +69,27 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
       // Make jQuery's sliding show/hide complete without a visible delay.
       $.fx.off = true;
 
-      // No delay between the end of the heat and playback, and no camera lag.
+      // No delay between the end of the heat and playback, and no additional
+      // playback delay.
       $("#delay").val(0);
-      $("#lag").val(0);
+      $("#playback-delay").val(0);
 
       window.__playback_calls = [];
       window.__recording_length_calls = [];
+
+      // Mock setTimeout so tests can assert the requested delays without
+      // actually waiting.  Callbacks run only when a test invokes them.
+      window.__timeout_calls = [];
+      window.__cleared_timeouts = [];
+      window.setTimeout = function(fn, delay) {
+        const id = 'mock-timeout-' + (window.__timeout_calls.length + 1);
+        window.__timeout_calls.push({id: id, fn: fn, delay: delay});
+        return id;
+      };
+      window.clearTimeout = function(id) {
+        window.__cleared_timeouts.push(id);
+      };
+
       g_recorder = {
         set_recording_length: function(length) {
           window.__recording_length_calls.push(length);
@@ -100,6 +111,26 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
 
   async function set_padding(page, seconds) {
     await page.evaluate((seconds) => { $("#replay-padding").val(seconds); }, seconds);
+  }
+
+  async function set_playback_delay(page, seconds) {
+    await page.evaluate((seconds) => { $("#playback-delay").val(seconds); }, seconds);
+  }
+
+  // Returns the delays passed to the mocked window.setTimeout.
+  async function timeout_delays(page) {
+    return page.evaluate(() => {
+      return window.__timeout_calls.map((call) => call.delay);
+    });
+  }
+
+  async function cleared_timeouts(page) {
+    return page.evaluate(() => { return window.__cleared_timeouts; });
+  }
+
+  // Runs the callback registered by the indexed mocked setTimeout call.
+  async function run_timeout(page, index) {
+    await page.evaluate((index) => { window.__timeout_calls[index].fn(); }, index);
   }
 
   // Replaces the recorder's playback with one that drives the capture callbacks
@@ -169,7 +200,7 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
   }
 
   // =====================================================================
-  console.log("RACE_STARTS triggers playback after the timeout");
+  console.log("RACE_STARTS schedules playback after the message's duration");
   {
     const page = await new_replay_page();
     try {
@@ -180,11 +211,12 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
       // message asks for a shorter playback.
       assert.equal([max_length], await recording_length_calls(page));
 
-      // Nothing should happen before the message's duration elapses.
-      await sleep(300);
+      // Nothing should happen until the timeout fires; the mock records the
+      // requested delay instead of actually waiting.
+      assert.equal([1000], await timeout_delays(page));
       assert.equal([], await playback_calls(page));
 
-      await wait_for_playback(page, 1);
+      await run_timeout(page, 0);
       assert.equal([{count: 3, rate: 75, duration: 1000}], await playback_calls(page));
     } finally {
       await page.close();
@@ -229,6 +261,47 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
   }
 
   // =====================================================================
+  console.log("playback-delay delays REPLAY triggering without changing its duration");
+  {
+    const page = await new_replay_page();
+    try {
+      await set_playback_delay(page, 0.6);
+      await emit(page, "REPLAY 500 4 80");
+
+      // Playback is scheduled for the playback delay, not run immediately.
+      assert.equal([600], await timeout_delays(page));
+      assert.equal([], await playback_calls(page));
+
+      await run_timeout(page, 0);
+      // The delay affects only when playback starts, not how long it lasts.
+      assert.equal([{count: 4, rate: 80, duration: 500}], await playback_calls(page));
+    } finally {
+      await page.close();
+    }
+  }
+
+  // =====================================================================
+  console.log("playback-delay delays the RACE_STARTS timeout without changing its duration");
+  {
+    const page = await new_replay_page();
+    try {
+      await set_playback_delay(page, 0.6);
+      await emit(page, "RACE_STARTS 500 2 50");
+
+      // The timeout is the message duration (500 ms) plus the playback delay
+      // (600 ms).
+      assert.equal([1100], await timeout_delays(page));
+      assert.equal([], await playback_calls(page));
+
+      await run_timeout(page, 0);
+      // The delay does not extend the replay duration.
+      assert.equal([{count: 2, rate: 50, duration: 500}], await playback_calls(page));
+    } finally {
+      await page.close();
+    }
+  }
+
+  // =====================================================================
   console.log("replay-padding is not added to RACE_STARTS playback or timeout");
   {
     const page = await new_replay_page();
@@ -241,7 +314,8 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
 
       // The RACE_STARTS timeout and playback both use the message's duration
       // (1 s), not the padded duration.
-      await wait_for_playback(page, 1, 1500);
+      assert.equal([1000], await timeout_delays(page));
+      await run_timeout(page, 0);
       assert.equal([{count: 2, rate: 50, duration: 1000}], await playback_calls(page));
     } finally {
       await page.close();
@@ -279,7 +353,9 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
       await install_upload_spy(page);
       // In production RACE_STARTS carries the configured maximum duration.
       await emit(page, "RACE_STARTS 1000 2 50");
-      await page.waitForFunction(() => window.__uploads.length > 0, {timeout: 2000});
+      assert.equal([1000], await timeout_delays(page));
+      await run_timeout(page, 0);
+      await page.waitForFunction(() => window.__uploads.length > 0, {timeout: 1000});
 
       const result = await upload_results(page);
       assert.equal(1, result.capture_count);
@@ -300,19 +376,21 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
       const max_length = await max_recording_length(page);
       await emit(page, "RACE_STARTS 1000 2 50");
       assert.equal([max_length], await recording_length_calls(page));
-      await sleep(100);
-      // The RACE_STARTS timeout hasn't elapsed yet.
+
+      // The RACE_STARTS timeout is pending but has not run.
+      assert.equal([1000], await timeout_delays(page));
       assert.equal([], await playback_calls(page));
+      const pending_timeout = await page.evaluate(() => {
+        return window.__timeout_calls[0].id;
+      });
 
       await emit(page, "REPLAY 500 5 25");
       assert.equal([max_length, max_length], await recording_length_calls(page));
 
-      await wait_for_playback(page, 1);
-
-      // Wait well past the RACE_STARTS timeout.  The pre-empted timeout must
-      // not produce a second playback.
-      await sleep(1200);
+      // REPLAY plays immediately and cancels the pending timeout, so the
+      // RACE_STARTS playback cannot produce a second showing.
       assert.equal([{count: 5, rate: 25, duration: 500}], await playback_calls(page));
+      assert.equal([pending_timeout], await cleared_timeouts(page));
     } finally {
       await page.close();
     }
@@ -326,10 +404,14 @@ puppeteer.launch({devtools: debugging}).then(async browser => {
       const max_length = await max_recording_length(page);
       await emit(page, "RACE_STARTS 1000 2 50");
       assert.equal([max_length], await recording_length_calls(page));
+      const pending_timeout = await page.evaluate(() => {
+        return window.__timeout_calls[0].id;
+      });
+
       await emit(page, "CANCEL");
 
-      // Wait well past the RACE_STARTS timeout; playback must never happen.
-      await sleep(1300);
+      // CANCEL clears the pending timeout; playback must never happen.
+      assert.equal([pending_timeout], await cleared_timeouts(page));
       assert.equal([], await playback_calls(page));
     } finally {
       await page.close();
